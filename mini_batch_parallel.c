@@ -1,8 +1,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <omp.h>
-#define N 16000
 
+#define N 100000
+#define NUM_EPOCHS 2000
 
 double predict(double x, double w, double b) {
     return w * x + b;
@@ -26,9 +27,10 @@ void mini_batch_gradient_descent(double *x_data, double *y_data, int data_size,
 
             // Calcula os gradientes para o mini-batch atual
             int j = 0;
-            #pragma omp parallel private(j) shared(x_data, y_data, w, b, i) reduction(+: w_gradient, b_gradient)
-            {
-                #pragma omp for
+            //#pragma omp parallel private(j) shared(x_data, y_data, w, b, i) reduction(+: w_gradient, b_gradient)
+            #pragma omp parallel for reduction(+:w_gradient, b_gradient)
+            //{
+                //#pragma omp for
                 for (j = 0; j < current_batch_size; j++) {
                     double x = x_data[i + j];
                     double y_true = y_data[i + j];
@@ -38,7 +40,7 @@ void mini_batch_gradient_descent(double *x_data, double *y_data, int data_size,
                     w_gradient += (y_pred - y_true) * x;
                     b_gradient += (y_pred - y_true);
                 }
-            }
+            //}
             
             // Normaliza os gradientes pela quantidade de elementos no mini-batch
             w_gradient /= current_batch_size;
@@ -72,19 +74,38 @@ void mini_batch_gradient_descent(double *x_data, double *y_data, int data_size,
         
         for (int i = 0; i < N; i++) {
             x_data[i] = i + 1;
-            y_data[i] = 2.0 * x_data[i]; 
+            y_data[i] = 3.15 * x_data[i]; 
+        }
+
+        // Guardar máximos originais
+        double max_x = x_data[data_size - 1];   // N
+        double max_y = y_data[data_size - 1];   // 2*N
+
+        // Normalização de x e y para [0,1]
+        for (int i = 0; i < data_size; i++) {
+            x_data[i] /= max_x;
+            y_data[i] /= max_y;
         }
 
         // Hiperparâmetros
-        int num_epochs = 1000;
-        double lr = 0.00000001;
-        int batch_size = 32; 
+        double lr = 0.1;
+        int batch_size = 102400; 
 
         // Inicializa o peso e o bias
         double w = 0.0;
         double b = 0.0;
 
-        mini_batch_gradient_descent(x_data, y_data, data_size, num_epochs, lr, batch_size, &w, &b);
+        mini_batch_gradient_descent(x_data, y_data, data_size, NUM_EPOCHS, lr, batch_size, &w, &b);
+
+        // Conversão de volta para escala original
+        double w_real = w * (max_y / max_x);
+        double b_real = b * max_y;
+
+        printf("\n--- Parametros (escala normalizada) ---\n");
+        printf("w' = %.6f, b' = %.6f\n", w, b);
+
+        printf("\n--- Parametros convertidos para escala original ---\n");
+        printf("w (real) = %.6f, b (real) = %.6f\n", w_real, b_real);
 
         return 0;
     }
